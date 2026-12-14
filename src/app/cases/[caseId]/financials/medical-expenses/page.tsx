@@ -144,6 +144,16 @@ export default function MedicalExpensesPage() {
       </nav>
 
       <div className="space-y-14">
+          <section className="rounded-xl border border-border p-5 text-sm" aria-label="Financial evidence">
+            <h2 className="mb-2 font-semibold">Financial evidence for case review</h2>
+            <p>{certification?.snapshot.medical
+              ? "Current medical certification available for summaries and drafts."
+              : "Medical totals need a current certification before the assistant can cite them."}</p>
+            <p className="mt-2 text-text-secondary">
+              {progress.needsReview} providers awaiting review · {counted.filter(e => !e.dropboxFileId && !e.dropboxFilePath).length} counted entries without a Dropbox source · {ledger.providers.flatMap(p => p.entries).filter(e => e.status === "excluded").length} excluded entries
+            </p>
+            <button className="mt-3 text-accent" onClick={() => document.getElementById("certified-pdf")?.scrollIntoView({behavior:"smooth"})}>Review certification ↓</button>
+          </section>
           {caseRecord && (
             <CaseFinancialHero
               caseRecord={caseRecord}
