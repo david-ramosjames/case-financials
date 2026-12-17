@@ -149,7 +149,7 @@ function fingerprintOf(entries: LedgerEntry[]): string {
       [
         e.id, status, reason ?? "", e.providerName.trim(), e.documentType, e.dateOfService ?? "",
         e.accountNumber ?? "", e.originalCharges ?? "", e.currentBalance ?? "", e.finalPayAmount ?? "",
-        e.reducedFromAmount ?? "", e.adjustmentAmount ?? "", e.healthInsurancePaid ?? "", e.insurancePaid ?? "",
+        e.reducedFromAmount ?? "", e.adjustmentAmount ?? "", e.healthInsurancePaid ?? "", e.patientPaid ?? "",
         e.patientName ?? "", e.paymentStatus,
       ].join(":")
     )
@@ -173,7 +173,7 @@ function rollupOf(providerName: string, patientName: string, rows: MedicalExpens
         paid: acc.paid + line.paid,
         adjusted: acc.adjusted + line.adjusted,
         healthInsurancePaid: acc.healthInsurancePaid + line.healthInsurancePaid,
-        insurancePaid: acc.insurancePaid + line.insurancePaid,
+        patientPaid: acc.patientPaid + line.patientPaid,
         outstanding: acc.outstanding + line.outstanding,
       };
     },
@@ -184,7 +184,7 @@ function rollupOf(providerName: string, patientName: string, rows: MedicalExpens
       paid: 0,
       adjusted: 0,
       healthInsurancePaid: 0,
-      insurancePaid: 0,
+      patientPaid: 0,
       outstanding: 0,
     }
   );

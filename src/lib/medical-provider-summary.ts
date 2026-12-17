@@ -14,8 +14,8 @@ export interface ProviderRollup {
   paid: number;
   adjusted: number;
   healthInsurancePaid: number;
-  /** Other insurance paid toward the provider's bills. */
-  insurancePaid: number;
+  /** Amount actually paid by the patient. */
+  patientPaid: number;
   outstanding: number;
 }
 
@@ -24,7 +24,7 @@ export interface MedicalSummaryTotals {
   paid: number;
   adjusted: number;
   healthInsurancePaid: number;
-  insurancePaid: number;
+  patientPaid: number;
   outstanding: number;
   paidAndIncurred: number;
 }
@@ -35,52 +35,36 @@ export function deriveLineAmounts(e: MedicalExpense): {
   paid: number;
   adjusted: number;
   healthInsurancePaid: number;
-  insurancePaid: number;
+  patientPaid: number;
   outstanding: number;
 } {
   const healthInsurancePaid = e.healthInsurancePaid ?? 0;
-  const insurancePaid = e.insurancePaid ?? 0;
+  const patientPaid = e.patientPaid ?? 0;
   const charge = e.originalCharges ?? e.reducedFromAmount ?? 0;
-  if (charge <= 0 && e.currentBalance == null && e.finalPayAmount == null && !e.adjustmentAmount && !healthInsurancePaid && !insurancePaid) {
-    return { charge: 0, paid: 0, adjusted: 0, healthInsurancePaid, insurancePaid, outstanding: 0 };
+  if (charge <= 0 && e.currentBalance == null && e.finalPayAmount == null && !e.adjustmentAmount && !healthInsurancePaid && !patientPaid) {
+    return { charge: 0, paid: 0, adjusted: 0, healthInsurancePaid, patientPaid, outstanding: 0 };
   }
 
-  let outstanding = e.currentBalance;
-  if (outstanding == null) {
-    if (e.finalPayAmount != null && !isMedicalPaid(e)) {
-      outstanding = e.finalPayAmount;
-    } else if (isMedicalPaid(e) || e.paymentStatus === "waived" || e.paymentStatus === "closed") {
-      outstanding = 0;
-    } else if (charge > 0) {
-      outstanding = charge;
-    } else {
-      outstanding = 0;
+  const explicit = e.healthInsurancePaid != null || e.patientPaid != null;
+  const payments = healthInsurancePaid + patientPaid;
+  const settled = isMedicalPaid(e);
+  // A balance already shown on the bill is net. Only derive one when it is missing.
+  const outstanding = e.currentBalance ?? (settled ? 0 :
+    e.finalPayAmount ?? Math.max(0, charge - (e.adjustmentAmount ?? 0) - payments));
+  let adjusted = Math.max(0, e.adjustmentAmount ?? 0);
+  if (e.adjustmentAmount == null) {
+    if (e.finalPayAmount != null && (e.reducedFromAmount ?? charge) > e.finalPayAmount) {
+      adjusted = Math.max(0, (e.reducedFromAmount ?? charge) - e.finalPayAmount - payments);
+    } else if (
+      e.paymentStatus === "reduced" || e.paymentStatus === "waived" ||
+      (outstanding < charge && !settled && e.paymentStatus !== "partially_paid")
+    ) {
+      // A payment must never also count as a write-off.
+      adjusted = Math.max(0, charge - outstanding - payments);
     }
   }
-
-  let adjusted = 0;
-  if (e.adjustmentAmount != null) {
-    adjusted = Math.max(0, e.adjustmentAmount);
-  } else if (e.reducedFromAmount != null && e.finalPayAmount != null && e.reducedFromAmount > e.finalPayAmount) {
-    adjusted = e.reducedFromAmount - e.finalPayAmount;
-  } else if (e.originalCharges != null && e.finalPayAmount != null && e.originalCharges > e.finalPayAmount) {
-    adjusted = e.originalCharges - e.finalPayAmount;
-  } else if (
-    e.paymentStatus === "reduced" ||
-    e.paymentStatus === "waived" ||
-    (outstanding < charge && !isMedicalPaid(e) && e.paymentStatus !== "partially_paid")
-  ) {
-    adjusted = Math.max(0, charge - outstanding);
-  }
-
-  const hasExplicitPayments = e.healthInsurancePaid != null || e.insurancePaid != null;
-  let paid = hasExplicitPayments ? healthInsurancePaid + insurancePaid : Math.max(0, charge - adjusted - outstanding);
-
-  if (!hasExplicitPayments && isMedicalPaid(e) && paid === 0 && charge > 0) {
-    paid = Math.max(0, charge - outstanding - adjusted);
-  }
-
-  return { charge, paid, adjusted, healthInsurancePaid, insurancePaid, outstanding };
+  const paid = explicit ? payments : Math.max(0, charge - adjusted - outstanding);
+  return { charge, paid, adjusted, healthInsurancePaid, patientPaid, outstanding };
 }
 
 /** Case-insensitive patient key. Drops punctuation and single-letter initials. "_" means unset. */
@@ -146,7 +130,7 @@ export function buildMedicalProviderSummary(expenses: MedicalExpense[]): {
       existing.paid += line.paid;
       existing.adjusted += line.adjusted;
       existing.healthInsurancePaid += line.healthInsurancePaid;
-      existing.insurancePaid += line.insurancePaid;
+      existing.patientPaid += line.patientPaid;
       existing.outstanding += line.outstanding;
     } else {
       byProvider.set(key, {
@@ -156,7 +140,7 @@ export function buildMedicalProviderSummary(expenses: MedicalExpense[]): {
         paid: line.paid,
         adjusted: line.adjusted,
         healthInsurancePaid: line.healthInsurancePaid,
-        insurancePaid: line.insurancePaid,
+        patientPaid: line.patientPaid,
         outstanding: line.outstanding,
       });
     }
@@ -174,7 +158,7 @@ export function buildMedicalProviderSummary(expenses: MedicalExpense[]): {
       paid: acc.paid + row.paid,
       adjusted: acc.adjusted + row.adjusted,
       healthInsurancePaid: acc.healthInsurancePaid + row.healthInsurancePaid,
-      insurancePaid: acc.insurancePaid + row.insurancePaid,
+      patientPaid: acc.patientPaid + row.patientPaid,
       outstanding: acc.outstanding + row.outstanding,
       paidAndIncurred: 0,
     }),
@@ -183,7 +167,7 @@ export function buildMedicalProviderSummary(expenses: MedicalExpense[]): {
       paid: 0,
       adjusted: 0,
       healthInsurancePaid: 0,
-      insurancePaid: 0,
+      patientPaid: 0,
       outstanding: 0,
       paidAndIncurred: 0,
     }

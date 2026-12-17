@@ -93,7 +93,7 @@ function medicalExpenseFromRow(r: Record<string, unknown>): MedicalExpense {
     currentBalance: r.current_balance != null ? Number(r.current_balance) : null,
     adjustmentAmount: r.adjustment_amount != null ? Number(r.adjustment_amount) : null,
     healthInsurancePaid: r.health_insurance_paid != null ? Number(r.health_insurance_paid) : null,
-    insurancePaid: r.insurance_paid != null ? Number(r.insurance_paid) : null,
+    patientPaid: r.patient_paid != null ? Number(r.patient_paid) : null,
     finalPayAmount: r.final_pay_amount != null ? Number(r.final_pay_amount) : null,
     reducedFromAmount: r.reduced_from_amount != null ? Number(r.reduced_from_amount) : null,
     payeeName: (r.payee_name as string) ?? null,
@@ -129,7 +129,7 @@ function medicalExpenseToRow(patch: Partial<MedicalExpense>): Record<string, unk
     current_balance: patch.currentBalance,
     adjustment_amount: patch.adjustmentAmount,
     health_insurance_paid: patch.healthInsurancePaid,
-    insurance_paid: patch.insurancePaid,
+    patient_paid: patch.patientPaid,
     final_pay_amount: patch.finalPayAmount,
     reduced_from_amount: patch.reducedFromAmount,
     payee_name: patch.payeeName,
@@ -1227,7 +1227,7 @@ export type ManualMedicalExpenseInput = {
   currentBalance?: number | null;
   adjustmentAmount?: number | null;
   healthInsurancePaid?: number | null;
-  insurancePaid?: number | null;
+  patientPaid?: number | null;
   finalPayAmount?: number | null;
 };
 
@@ -1257,7 +1257,7 @@ export async function createMedicalExpense(
     current_balance: input.currentBalance ?? null,
     adjustment_amount: input.adjustmentAmount ?? null,
     health_insurance_paid: input.healthInsurancePaid ?? null,
-    insurance_paid: input.insurancePaid ?? null,
+    patient_paid: input.patientPaid ?? null,
     final_pay_amount: input.finalPayAmount ?? null,
     text_extraction_method: "manual",
   });

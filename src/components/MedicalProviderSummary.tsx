@@ -85,9 +85,9 @@ export function MedicalProviderSummary({
                   </span>
                 </span>
                 <span>
-                  Ins. paid{" "}
+                  Patient paid{" "}
                   <span className="tabular-nums text-text-secondary">
-                    {formatMedicalMoney(row.insurancePaid, false)}
+                    {formatMedicalMoney(row.patientPaid, false)}
                   </span>
                 </span>
               </div>
@@ -126,9 +126,9 @@ export function MedicalProviderSummary({
             </span>
           </span>
           <span>
-            Ins. paid on bills{" "}
+            Patient paid on bills{" "}
             <span className="tabular-nums text-text-secondary">
-              {formatMedicalMoney(totals.insurancePaid, false)}
+              {formatMedicalMoney(totals.patientPaid, false)}
             </span>
           </span>
           <span>

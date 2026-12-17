@@ -66,8 +66,8 @@ export interface MedicalExpense {
   /** Reviewer-entered adjustment. Null means the app derives it from the other amounts. */
   adjustmentAmount: number | null;
   healthInsurancePaid: number | null;
-  /** Other insurance paid toward this provider bill (PIP, MedPay, liability). */
-  insurancePaid: number | null;
+  /** Amount actually paid by the patient toward the bill. */
+  patientPaid: number | null;
   finalPayAmount: number | null;
   reducedFromAmount: number | null;
   payeeName: string | null;

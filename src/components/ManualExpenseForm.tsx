@@ -41,7 +41,7 @@ export function ManualMedicalExpenseForm({ caseId, caseNumber, onClose }: BasePr
   const [originalCharges, setOriginalCharges] = useState("");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
   const [healthInsurancePaid, setHealthInsurancePaid] = useState("");
-  const [insurancePaid, setInsurancePaid] = useState("");
+  const [patientPaid, setPatientPaid] = useState("");
   const [dateOfService, setDateOfService] = useState("");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -61,7 +61,7 @@ export function ManualMedicalExpenseForm({ caseId, caseNumber, onClose }: BasePr
         originalCharges: originalCharges ? Number(originalCharges) : null,
         adjustmentAmount: adjustmentAmount ? Number(adjustmentAmount) : null,
         healthInsurancePaid: healthInsurancePaid ? Number(healthInsurancePaid) : null,
-        insurancePaid: insurancePaid ? Number(insurancePaid) : null,
+        patientPaid: patientPaid ? Number(patientPaid) : null,
       });
       onClose();
     } catch (e) {
@@ -69,7 +69,7 @@ export function ManualMedicalExpenseForm({ caseId, caseNumber, onClose }: BasePr
     } finally {
       setSaving(false);
     }
-  }, [caseId, caseNumber, dropboxLink, fileName, providerName, patientName, documentType, dateOfService, currentBalance, originalCharges, adjustmentAmount, healthInsurancePaid, insurancePaid, onClose]);
+  }, [caseId, caseNumber, dropboxLink, fileName, providerName, patientName, documentType, dateOfService, currentBalance, originalCharges, adjustmentAmount, healthInsurancePaid, patientPaid, onClose]);
 
   return (
     <ManualFormShell
@@ -113,8 +113,8 @@ export function ManualMedicalExpenseForm({ caseId, caseNumber, onClose }: BasePr
         <Field label="Health insurance paid">
           <Input type="number" step="0.01" placeholder="0.00" value={healthInsurancePaid} onChange={(e) => setHealthInsurancePaid(e.target.value)} />
         </Field>
-        <Field label="Insurance paid on bills">
-          <Input type="number" step="0.01" placeholder="0.00" value={insurancePaid} onChange={(e) => setInsurancePaid(e.target.value)} />
+        <Field label="Patient paid on bills">
+          <Input type="number" step="0.01" placeholder="0.00" value={patientPaid} onChange={(e) => setPatientPaid(e.target.value)} />
         </Field>
       </div>
     </ManualFormShell>

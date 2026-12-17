@@ -101,14 +101,17 @@ function drawMedicalSummary(doc: jsPDF, medical: MedicalSnapshotSection, startY:
   const totals = medical.summary.totals;
   const y = title ? sectionTitle(doc, title, startY) : startY;
   const split = hasMultiplePatients(medical.summary.providers.map((p) => p.patientName));
-  const amountHead = ["Total Charges", "Adjustments", "Health Ins. Paid", "Ins. Paid on Bills", "Outstanding Balance"];
+  // Reprints use the original payment categories captured at certification.
+  const patientFormat = Object.hasOwn(totals, "patientPaid");
+  const priorPayment = (row: { paid: number; healthInsurancePaid?: number; insurancePaid?: number }) =>
+    row.healthInsurancePaid == null && row.insurancePaid == null ? row.paid : row.insurancePaid ?? 0;
+  const amountHead = ["Total Charges", "Adjustments", "Health Ins. Paid", patientFormat ? "Patient Paid on Bills" : "Ins. Paid on Bills", "Outstanding Balance"];
   const amountCells = (p: (typeof medical.summary.providers)[number]) => {
-    const legacy = p.healthInsurancePaid == null && p.insurancePaid == null;
     return [
       money(p.charge),
       money(p.adjusted),
-      money(legacy ? 0 : p.healthInsurancePaid),
-      money(legacy ? p.paid : p.insurancePaid),
+      money(p.healthInsurancePaid ?? 0),
+      money(patientFormat ? p.patientPaid : priorPayment(p)),
       money(p.outstanding),
     ];
   };
@@ -133,8 +136,8 @@ function drawMedicalSummary(doc: jsPDF, medical: MedicalSnapshotSection, startY:
       ...(split ? ["", "Total"] : ["Total"]),
       money(totals.charge),
       money(totals.adjusted),
-      money(totals.healthInsurancePaid == null && totals.insurancePaid == null ? 0 : totals.healthInsurancePaid),
-      money(totals.healthInsurancePaid == null && totals.insurancePaid == null ? totals.paid : totals.insurancePaid),
+      money(totals.healthInsurancePaid ?? 0),
+      money(patientFormat ? totals.patientPaid : priorPayment(totals)),
       money(totals.outstanding),
     ]],
     footStyles,
