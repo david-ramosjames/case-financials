@@ -203,7 +203,7 @@ export interface SnapshotInvoice {
   paid: number;
   adjusted: number;
   healthInsurancePaid: number;
-  insurancePaid: number;
+  patientPaid: number;
   outstanding: number;
 }
 

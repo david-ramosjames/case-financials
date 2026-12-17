@@ -104,7 +104,7 @@ export function MedicalInvoicesByProvider({
 }) {
   const isAdmin = useIsAdmin();
   const [amountDrafts, setAmountDrafts] = useState<
-    Record<string, { adjustment: string; health: string; insurance: string }>
+    Record<string, { adjustment: string; health: string; patient: string }>
   >({});
   const [mergingKey, setMergingKey] = useState<string | null>(null);
   const [mergeTargetKey, setMergeTargetKey] = useState("");
@@ -307,7 +307,7 @@ export function MedicalInvoicesByProvider({
       await updateMedicalExpense(supabase(), entry.expense.id, {
         adjustmentAmount: moneyOrNull(draft.adjustment),
         healthInsurancePaid: moneyOrNull(draft.health),
-        insurancePaid: moneyOrNull(draft.insurance),
+        patientPaid: moneyOrNull(draft.patient),
       });
       setAmountDrafts((prev) => {
         const next = { ...prev };
@@ -326,9 +326,9 @@ export function MedicalInvoicesByProvider({
     const draft = amountDrafts[e.id] ?? {
       adjustment: e.adjustmentAmount == null ? "" : String(e.adjustmentAmount),
       health: e.healthInsurancePaid == null ? "" : String(e.healthInsurancePaid),
-      insurance: e.insurancePaid == null ? "" : String(e.insurancePaid),
+      patient: e.patientPaid == null ? "" : String(e.patientPaid),
     };
-    const setField = (field: "adjustment" | "health" | "insurance", value: string) =>
+    const setField = (field: "adjustment" | "health" | "patient", value: string) =>
       setAmountDrafts((prev) => ({ ...prev, [e.id]: { ...draft, [field]: value } }));
     return (
       <div className="flex flex-wrap items-end gap-3 px-6 pb-3 lg:px-8">
@@ -338,9 +338,9 @@ export function MedicalInvoicesByProvider({
         <AmountField label="Adjustments" value={draft.adjustment} onChange={(v) => setField("adjustment", v)} />
         <AmountField label="Health insurance paid" value={draft.health} onChange={(v) => setField("health", v)} />
         <AmountField
-          label="Insurance paid on bills"
-          value={draft.insurance}
-          onChange={(v) => setField("insurance", v)}
+          label="Patient paid on bills"
+          value={draft.patient}
+          onChange={(v) => setField("patient", v)}
         />
         <Button size="sm" disabled={busy || !amountDrafts[e.id]} onClick={() => saveProviderAmounts(provider)}>
           Save amounts
@@ -636,13 +636,13 @@ export function MedicalInvoicesByProvider({
               />
             </label>
             <label className="text-[12px] text-text-dim">
-              Insurance paid on bills
+              Patient paid on bills
               <Input
                 type="number"
                 step="0.01"
                 className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.insurancePaid ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, insurancePaid: num(ev.target.value) }))}
+                value={row.patientPaid ?? ""}
+                onChange={(ev) => setEditDraft((d) => ({ ...d, patientPaid: num(ev.target.value) }))}
               />
             </label>
             <label className="text-[12px] text-text-dim">
@@ -742,7 +742,7 @@ export function MedicalInvoicesByProvider({
             Charge {formatCurrency(e.originalCharges)}
             {e.adjustmentAmount != null ? ` · Adj ${formatCurrency(e.adjustmentAmount)}` : ""}
             {e.healthInsurancePaid != null ? ` · Health ${formatCurrency(e.healthInsurancePaid)}` : ""}
-            {e.insurancePaid != null ? ` · Ins ${formatCurrency(e.insurancePaid)}` : ""}
+            {e.patientPaid != null ? ` · Patient ${formatCurrency(e.patientPaid)}` : ""}
           </div>
         </td>
         <td className="px-3 py-3.5 align-top">{renderStatus(entry)}</td>
@@ -912,7 +912,7 @@ export function MedicalInvoicesByProvider({
                       <br />
                       Adj {formatCurrency(provider.rollup.adjusted)} · Health {formatCurrency(provider.rollup.healthInsurancePaid)}
                       <br />
-                      Ins. paid {formatCurrency(provider.rollup.insurancePaid)}
+                      Patient paid {formatCurrency(provider.rollup.patientPaid)}
                     </span>
                   </button>
                   {open && (
