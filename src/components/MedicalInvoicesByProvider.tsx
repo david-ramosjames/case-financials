@@ -45,6 +45,10 @@ import { mergeProviderRows } from "@/components/MedicalTracker";
 import { StatusDot } from "@/components/CaseFinancialHero";
 import { Badge, Button, EmptyState, Input, Select, Spinner } from "@/components/ui";
 
+const fieldLabel = "block min-w-0 text-sm font-semibold text-navy";
+const fieldControl =
+  "mt-1.5 h-11 min-w-0 border-slate-500! bg-white text-base! font-medium text-navy shadow-xs hover:border-navy! focus:border-accent! focus:ring-2 focus:ring-accent/30! placeholder:text-slate-500!";
+
 const REASON_LABELS: Record<MedicalExclusionReason, string> = {
   duplicate: "Duplicate",
   superseded: "Superseded",
@@ -331,21 +335,21 @@ export function MedicalInvoicesByProvider({
     const setField = (field: "adjustment" | "health" | "patient", value: string) =>
       setAmountDrafts((prev) => ({ ...prev, [e.id]: { ...draft, [field]: value } }));
     return (
-      <div className="flex flex-wrap items-end gap-3 px-6 pb-3 lg:px-8">
-        <p className="w-full text-[12px] text-text-dim">
-          Saved on the current balance. Leave a box blank to keep the calculated amount.
+      <fieldset className="mx-4 mb-4 min-w-0 rounded-xl border border-slate-300 bg-surface-alt p-4 lg:mx-8">
+        <legend className="sr-only">Current balance amounts</legend>
+        <div className="text-base font-semibold text-navy">Current balance amounts</div>
+        <p className="mt-1 text-sm text-text-secondary">
+          These amounts apply to the current balance. Leave a field blank to use the calculated amount.
         </p>
-        <AmountField label="Adjustments" value={draft.adjustment} onChange={(v) => setField("adjustment", v)} />
-        <AmountField label="Health insurance paid" value={draft.health} onChange={(v) => setField("health", v)} />
-        <AmountField
-          label="Patient paid on bills"
-          value={draft.patient}
-          onChange={(v) => setField("patient", v)}
-        />
-        <Button size="sm" disabled={busy || !amountDrafts[e.id]} onClick={() => saveProviderAmounts(provider)}>
-          Save amounts
-        </Button>
-      </div>
+        <div className="mt-3 grid items-end gap-4 md:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+          <AmountField label="Adjustments" value={draft.adjustment} onChange={(v) => setField("adjustment", v)} />
+          <AmountField label="Health insurance paid" value={draft.health} onChange={(v) => setField("health", v)} />
+          <AmountField label="Patient paid on bills" value={draft.patient} onChange={(v) => setField("patient", v)} />
+          <Button className="h-11 disabled:bg-slate-200! disabled:text-slate-600! disabled:opacity-100!" disabled={busy || !amountDrafts[e.id]} onClick={() => saveProviderAmounts(provider)}>
+            Save amounts
+          </Button>
+        </div>
+      </fieldset>
     );
   };
 
@@ -397,7 +401,14 @@ export function MedicalInvoicesByProvider({
 
   const startEdit = (e: MedicalExpense) => {
     setEditingId(e.id);
-    setEditDraft({ ...e });
+    // Carry any unsaved quick edits into this document. Cancel keeps the quick draft.
+    const quick = amountDrafts[e.id];
+    setEditDraft(quick ? {
+      ...e,
+      adjustmentAmount: moneyOrNull(quick.adjustment),
+      healthInsurancePaid: moneyOrNull(quick.health),
+      patientPaid: moneyOrNull(quick.patient),
+    } : { ...e });
     setErr(null);
   };
 
@@ -405,6 +416,11 @@ export function MedicalInvoicesByProvider({
     if (!editingId) return;
     void run(async () => {
       await updateMedicalExpense(supabase(), editingId, editDraft);
+      setAmountDrafts((prev) => {
+        const next = { ...prev };
+        delete next[editingId];
+        return next;
+      });
       setEditingId(null);
       setEditDraft({});
     }, "Could not save changes");
@@ -416,7 +432,7 @@ export function MedicalInvoicesByProvider({
       return (
         <div className="space-y-1">
           <Badge variant="warning">{REASON_LABELS[entry.reason ?? "superseded"]}?</Badge>
-          <p className="text-[12px] text-text-dim">
+          <p className="text-[12px] text-text-secondary">
             Suggested · {entry.reason === "duplicate" ? "same as " : "replaced by "}
             {documentLabel(replacement)}
           </p>
@@ -428,7 +444,7 @@ export function MedicalInvoicesByProvider({
       return (
         <div className="space-y-1">
           <Badge>{REASON_LABELS[entry.reason ?? "superseded"]}</Badge>
-          <p className="text-[12px] text-text-dim">
+          <p className="text-[12px] text-text-secondary">
             {replacement && entry.reason !== "not_medical"
               ? `${entry.reason === "duplicate" ? "Same as" : "Replaced by"} ${documentLabel(replacement)}. `
               : ""}
@@ -442,7 +458,7 @@ export function MedicalInvoicesByProvider({
       <div className="space-y-1">
         <Badge variant="success">Current</Badge>
         {(entry.isCurrentBalance || entry.expense.suggestionDismissed) && (
-          <p className="text-[12px] text-text-dim">
+          <p className="text-[12px] text-text-secondary">
             {entry.isCurrentBalance ? "Latest balance for this account" : "Kept by reviewer"}
           </p>
         )}
@@ -491,7 +507,7 @@ export function MedicalInvoicesByProvider({
     if (excludingId === e.id) {
       return (
         <>
-          <span className="text-[12px] text-text-dim">Exclude as…</span>
+          <span className="text-[12px] text-text-secondary">Exclude as…</span>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => excludeManually(entry, provider, "duplicate")}>
             Duplicate
           </Button>
@@ -509,7 +525,7 @@ export function MedicalInvoicesByProvider({
     }
     return (
       <>
-        <Button size="sm" variant="ghost" onClick={() => startEdit(e)}>
+        <Button size="sm" variant="secondary" className="font-semibold ring-slate-400!" disabled={busy} onClick={() => startEdit(e)}>
           Edit
         </Button>
         {needsMedicalReview(e) && (
@@ -541,152 +557,119 @@ export function MedicalInvoicesByProvider({
 
   const renderEditRow = (e: MedicalExpense) => {
     const row = { ...e, ...editDraft };
-    const num = (v: string) => (v ? Number(v) : null);
+    const amounts = [
+      ["originalCharges", "Original charges"],
+      ["currentBalance", "Current balance"],
+      ["adjustmentAmount", "Adjustments"],
+      ["healthInsurancePaid", "Health insurance paid"],
+      ["patientPaid", "Patient paid on bills"],
+      ["finalPayAmount", "Final pay"],
+    ] as const;
     return (
-      <tr key={e.id} className="bg-surface-alt/40">
-        <td colSpan={5} className="px-6 py-4 lg:px-8">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-[12px] text-text-dim">
-              Provider
-              <Input
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.providerName}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, providerName: ev.target.value }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Patient
-              <Input
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.patientName ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, patientName: ev.target.value || null }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Document
-              <Select
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.documentType}
-                onChange={(ev) =>
-                  setEditDraft((d) => ({ ...d, documentType: ev.target.value as MedicalExpenseDocumentType }))
-                }
-              >
-                {(Object.keys(DOCUMENT_TYPE_LABELS) as MedicalExpenseDocumentType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {DOCUMENT_TYPE_LABELS[t]}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Account #
-              <Input
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.accountNumber ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, accountNumber: ev.target.value || null }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Date of service
-              <Input
-                type="date"
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.dateOfService ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, dateOfService: ev.target.value || null }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Original charges
-              <Input
-                type="number"
-                step="0.01"
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.originalCharges ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, originalCharges: num(ev.target.value) }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Current balance
-              <Input
-                type="number"
-                step="0.01"
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.currentBalance ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, currentBalance: num(ev.target.value) }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Adjustments
-              <Input
-                type="number"
-                step="0.01"
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.adjustmentAmount ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, adjustmentAmount: num(ev.target.value) }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Health insurance paid
-              <Input
-                type="number"
-                step="0.01"
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.healthInsurancePaid ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, healthInsurancePaid: num(ev.target.value) }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Patient paid on bills
-              <Input
-                type="number"
-                step="0.01"
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.patientPaid ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, patientPaid: num(ev.target.value) }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Final pay
-              <Input
-                type="number"
-                step="0.01"
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.finalPayAmount ?? ""}
-                onChange={(ev) => setEditDraft((d) => ({ ...d, finalPayAmount: num(ev.target.value) }))}
-              />
-            </label>
-            <label className="text-[12px] text-text-dim">
-              Payment
-              <Select
-                className="mt-1 border-0 bg-surface px-2 py-1.5 text-sm"
-                value={row.paymentStatus}
-                onChange={(ev) =>
-                  setEditDraft((d) => ({ ...d, paymentStatus: ev.target.value as MedicalExpensePaymentStatus }))
-                }
-              >
-                {(Object.keys(PAYMENT_STATUS_LABELS) as MedicalExpensePaymentStatus[]).map((s) => (
-                  <option key={s} value={s}>
-                    {PAYMENT_STATUS_LABELS[s]}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <Button size="sm" disabled={busy} onClick={saveEdit}>
-              {busy ? <Spinner className="h-4 w-4" /> : "Save"}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                setEditingId(null);
-                setEditDraft({});
-              }}
-            >
-              Cancel
-            </Button>
+      <tr key={e.id} className="max-lg:block">
+        <td colSpan={5} className="px-4 py-3 max-lg:block lg:px-8">
+          <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-surface-alt px-5 py-3">
+              <span className="border-l-4 border-accent pl-3 text-base font-semibold text-navy">Edit medical document</span>
+              <span className="max-w-full truncate text-sm font-medium text-text-secondary">{documentLabel(e)}</span>
+            </div>
+            <div className="space-y-5 p-5">
+              <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                <label className={fieldLabel}>
+                  Provider
+                  <Input
+                    className={fieldControl}
+                    value={row.providerName}
+                    onChange={(ev) => setEditDraft((d) => ({ ...d, providerName: ev.target.value }))}
+                  />
+                </label>
+                <label className={fieldLabel}>
+                  Patient
+                  <Input
+                    className={fieldControl}
+                    value={row.patientName ?? ""}
+                    onChange={(ev) => setEditDraft((d) => ({ ...d, patientName: ev.target.value || null }))}
+                  />
+                </label>
+                <label className={fieldLabel}>
+                  Document
+                  <Select
+                    className={fieldControl}
+                    value={row.documentType}
+                    onChange={(ev) =>
+                      setEditDraft((d) => ({ ...d, documentType: ev.target.value as MedicalExpenseDocumentType }))
+                    }
+                  >
+                    {(Object.keys(DOCUMENT_TYPE_LABELS) as MedicalExpenseDocumentType[]).map((t) => (
+                      <option key={t} value={t}>
+                        {DOCUMENT_TYPE_LABELS[t]}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label className={fieldLabel}>
+                  Account #
+                  <Input
+                    className={fieldControl}
+                    value={row.accountNumber ?? ""}
+                    onChange={(ev) => setEditDraft((d) => ({ ...d, accountNumber: ev.target.value || null }))}
+                  />
+                </label>
+                <label className={fieldLabel}>
+                  Date of service
+                  <Input
+                    type="date"
+                    className={fieldControl}
+                    value={row.dateOfService ?? ""}
+                    onChange={(ev) => setEditDraft((d) => ({ ...d, dateOfService: ev.target.value || null }))}
+                  />
+                </label>
+                <label className={fieldLabel}>
+                  Payment status
+                  <Select
+                    className={fieldControl}
+                    value={row.paymentStatus}
+                    onChange={(ev) =>
+                      setEditDraft((d) => ({ ...d, paymentStatus: ev.target.value as MedicalExpensePaymentStatus }))
+                    }
+                  >
+                    {(Object.keys(PAYMENT_STATUS_LABELS) as MedicalExpensePaymentStatus[]).map((s) => (
+                      <option key={s} value={s}>
+                        {PAYMENT_STATUS_LABELS[s]}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+              <div className="border-t border-slate-200 pt-4">
+                <div className="mb-3 text-base font-semibold text-navy">Charges and payments</div>
+                <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {amounts.map(([key, label]) => (
+                    <AmountField
+                      key={key}
+                      label={label}
+                      value={row[key] == null ? "" : String(row[key])}
+                      onChange={(value) => setEditDraft((d) => ({ ...d, [key]: moneyOrNull(value) }))}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button disabled={busy} onClick={saveEdit}>
+                  {busy ? <Spinner className="h-4 w-4" /> : "Save changes"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setEditingId(null);
+                    setEditDraft({});
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
           </div>
         </td>
       </tr>
@@ -703,17 +686,17 @@ export function MedicalInvoicesByProvider({
       <tr
         key={e.id}
         className={
-          entry.status === "suggested"
+          "max-lg:grid max-lg:grid-cols-2 max-lg:gap-3 max-lg:p-4 " + (entry.status === "suggested"
             ? "bg-warning-light/20"
             : entry.status === "excluded"
               ? "bg-surface-alt/30"
-              : "hover:bg-surface-alt/30"
+              : "hover:bg-surface-alt/30")
         }
       >
-        <td className="min-w-0 px-6 py-3.5 align-top lg:px-8">
+        <td className="min-w-0 break-words align-top max-lg:col-span-2 lg:px-8 lg:py-3.5">
           <div className={`text-sm ${dimmed ? "text-text-muted" : "text-text"}`}>
             {DOCUMENT_TYPE_LABELS[e.documentType] ?? e.documentType}
-            <span className="text-text-dim">
+            <span className="text-text-secondary">
               {" · "}
               {e.dateOfService ? formatShortDate(e.dateOfService) : "No DOS"}
               {e.accountNumber ? ` · #${e.accountNumber}` : ""}
@@ -734,25 +717,25 @@ export function MedicalInvoicesByProvider({
             <span className="mt-0.5 block truncate text-[12px] text-text-dim">{fileLabel}</span>
           ) : null}
         </td>
-        <td className="px-3 py-3.5 text-right align-top">
+        <td className="align-top lg:px-3 lg:py-3.5 lg:text-right"><span className="block text-xs font-semibold text-text-secondary lg:hidden">Balance</span>
           <span className={`tabular-nums ${dimmed ? "text-text-muted line-through decoration-text-dim/50" : "font-semibold text-text"}`}>
             {formatCurrency(amounts.outstanding)}
           </span>
-          <div className="mt-0.5 text-[12px] tabular-nums text-text-dim">
+          <div className="mt-0.5 text-xs tabular-nums text-text-secondary">
             Charge {formatCurrency(e.originalCharges)}
             {e.adjustmentAmount != null ? ` · Adj ${formatCurrency(e.adjustmentAmount)}` : ""}
             {e.healthInsurancePaid != null ? ` · Health ${formatCurrency(e.healthInsurancePaid)}` : ""}
             {e.patientPaid != null ? ` · Patient ${formatCurrency(e.patientPaid)}` : ""}
           </div>
         </td>
-        <td className="px-3 py-3.5 align-top">{renderStatus(entry)}</td>
-        <td className="px-3 py-3.5 align-top">
+        <td className="align-top lg:px-3 lg:py-3.5">{renderStatus(entry)}</td>
+        <td className="align-top lg:px-3 lg:py-3.5">
           <div className="flex flex-col items-start gap-1">
             <StatusDot kind={reviewStatusKind(e.reviewStatus)}>{REVIEW_STATUS_LABELS[e.reviewStatus]}</StatusDot>
             <StatusDot kind={paymentStatusKind(e.paymentStatus)}>{PAYMENT_STATUS_LABELS[e.paymentStatus]}</StatusDot>
           </div>
         </td>
-        <td className="px-4 py-3.5 align-top lg:px-8">
+        <td className="align-top max-lg:col-span-2 lg:px-8 lg:py-3.5">
           <div className="flex flex-wrap items-center justify-end gap-1">{renderActions(entry, provider)}</div>
         </td>
       </tr>
@@ -763,40 +746,43 @@ export function MedicalInvoicesByProvider({
     <div>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-48 flex-1">
-          <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-text-dim">Search</label>
-          <Input
-            className="border-0 bg-surface-alt/70 shadow-none focus:ring-1"
-            placeholder="Provider, account #…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <label className={fieldLabel}>Search
+            <Input
+              className={fieldControl}
+              placeholder="Provider, account #…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
         </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-text-dim">Review</label>
-          <Select
-            className="min-w-36 border-0 bg-surface-alt/70 shadow-none focus:ring-1"
-            value={filterReview}
-            onChange={(e) => setFilterReview(e.target.value as typeof filterReview)}
-          >
-            <option value="all">All</option>
-            <option value="needs_review">Needs Review</option>
-            <option value="reviewed">Reviewed</option>
-          </Select>
+        <div className="min-w-36">
+          <label className={fieldLabel}>Review
+            <Select
+              className={fieldControl}
+              value={filterReview}
+              onChange={(e) => setFilterReview(e.target.value as typeof filterReview)}
+            >
+              <option value="all">All</option>
+              <option value="needs_review">Needs Review</option>
+              <option value="reviewed">Reviewed</option>
+            </Select>
+          </label>
         </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-text-dim">Payment</label>
-          <Select
-            className="min-w-36 border-0 bg-surface-alt/70 shadow-none focus:ring-1"
-            value={filterPayment}
-            onChange={(e) => setFilterPayment(e.target.value as typeof filterPayment)}
-          >
-            <option value="all">All</option>
-            {(Object.keys(PAYMENT_STATUS_LABELS) as MedicalExpensePaymentStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {PAYMENT_STATUS_LABELS[s]}
-              </option>
-            ))}
-          </Select>
+        <div className="min-w-36">
+          <label className={fieldLabel}>Payment
+            <Select
+              className={fieldControl}
+              value={filterPayment}
+              onChange={(e) => setFilterPayment(e.target.value as typeof filterPayment)}
+            >
+              <option value="all">All</option>
+              {(Object.keys(PAYMENT_STATUS_LABELS) as MedicalExpensePaymentStatus[]).map((s) => (
+                <option key={s} value={s}>
+                  {PAYMENT_STATUS_LABELS[s]}
+                </option>
+              ))}
+            </Select>
+          </label>
         </div>
         {ledger.excludedCount > 0 && (
           <label className="flex items-center gap-2 pb-2 text-sm text-text-muted">
@@ -845,6 +831,7 @@ export function MedicalInvoicesByProvider({
         ) : (
           <ul className="divide-y divide-border/60 border-y border-border/60">
             {providers.map(({ provider, visible }, index) => {
+              const editing = visible.some((entry) => entry.expense.id === editingId);
               const open = filtersActive || expanded.has(provider.key);
               const counted = provider.entries.filter((x) => x.status === "counted").length;
               const patientKey = patientGroupKey(provider.patientName);
@@ -867,9 +854,9 @@ export function MedicalInvoicesByProvider({
                     <span className="w-4 text-text-dim" aria-hidden>
                       {open ? "▾" : "▸"}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium text-text">{provider.providerName}</span>
-                      <span className="mt-0.5 block text-[12px] text-text-dim">
+                    <span className="min-w-0 flex-1 max-sm:basis-2/3">
+                      <span className="block break-words text-[15px] font-medium text-text">{provider.providerName}</span>
+                      <span className="mt-0.5 block text-xs text-text-secondary">
                         {provider.entries.length} document{provider.entries.length === 1 ? "" : "s"}
                         {counted !== provider.entries.length ? ` · ${counted} counted` : ""}
                         {provider.excludedCount > 0 ? ` · ${provider.excludedCount} excluded` : ""}
@@ -918,17 +905,17 @@ export function MedicalInvoicesByProvider({
                   {open && (
                     <div className="pb-2">
                       {renderProviderBar(provider)}
-                      {renderAmountFields(provider)}
-                      <table className="w-full table-fixed text-left text-sm">
-                        <colgroup>
+                      {!editing && renderAmountFields(provider)}
+                      <table className="w-full table-fixed text-left text-sm max-lg:block">
+                        <colgroup className="max-lg:hidden">
                           <col className="w-[30%]" />
                           <col className="w-[13%]" />
                           <col className="w-[20%]" />
                           <col className="w-[13%]" />
                           <col className="w-[24%]" />
                         </colgroup>
-                        <thead>
-                          <tr className="text-[11px] font-medium uppercase tracking-[0.06em] text-text-dim">
+                        <thead className="max-lg:sr-only">
+                          <tr className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
                             <th className="px-6 py-2 lg:px-8">Document</th>
                             <th className="px-3 py-2 text-right">Balance</th>
                             <th className="px-3 py-2">Status</th>
@@ -936,7 +923,7 @@ export function MedicalInvoicesByProvider({
                             <th className="px-4 py-2 lg:px-8"> </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-border/40">
+                        <tbody className="divide-y divide-border max-lg:block">
                           {visible.map((entry) => (
                             <Fragment key={entry.expense.id}>{renderDocumentRow(entry, provider)}</Fragment>
                           ))}
@@ -966,7 +953,7 @@ export function MedicalInvoicesByProvider({
               <li key={alias.aliasKey} className="flex flex-wrap items-center gap-3 py-2 text-sm">
                 <span className="min-w-0 flex-1">
                   <span className="text-text">{alias.aliasName}</span>
-                  <span className="text-text-dim"> → </span>
+                  <span className="text-text-secondary"> → </span>
                   <span className="font-medium text-text">{alias.canonicalName}</span>
                   {alias.createdBy && (
                     <span className="ml-2 text-[12px] text-text-dim">
@@ -1012,16 +999,20 @@ function AmountField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="text-[12px] text-text-dim">
+    <label className={fieldLabel}>
       {label}
-      <Input
-        type="number"
-        step="0.01"
-        placeholder="0.00"
-        className="mt-1 w-40 border-0 bg-surface px-2 py-1.5 text-sm"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      <span className="relative mt-1.5 block">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-base font-medium text-slate-600">$</span>
+        <Input
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          placeholder="—"
+          className={`${fieldControl} mt-0! pl-8! tabular-nums`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </span>
     </label>
   );
 }
