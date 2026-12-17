@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { isFirmGoogleUser, reviewPath } from "@/lib/firm-login";
 import type { User } from "@supabase/supabase-js";
 import { getAuthCallbackUrl } from "@/lib/public-site-url";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -25,9 +26,7 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-function emailDomain(email: string | null | undefined): string {
-  return email?.split("@")[1]?.toLowerCase() ?? "";
-}
+
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -42,8 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const supabase = createSupabaseBrowserClient();
 
     const applySession = async (u: User | null) => {
-      if (u && emailDomain(u.email) !== ALLOWED_DOMAIN) {
-        await supabase.auth.signOut();
+      if (u && !isFirmGoogleUser(u)) {
         setUser(null);
         setLoading(false);
         return;
@@ -71,6 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabaseReady,
       signInWithGoogle: async () => {
         const supabase = createSupabaseBrowserClient();
+        const next = reviewPath(new URLSearchParams(window.location.search).get("next"));
+        document.cookie = `financial_review=${encodeURIComponent(next)}; Path=/; Max-Age=600; SameSite=Lax; Secure`;
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {

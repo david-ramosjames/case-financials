@@ -153,7 +153,7 @@ export function MedicalFolderImport({
     try {
       const result = await previewMedicalImportFolders(caseNumber);
       setFolders(result);
-      setSelectedPath(result[0]?.path ?? "");
+      setSelectedPath(result.length === 1 ? result[0].path : "");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not find Dropbox case folder");
     } finally {
@@ -227,7 +227,7 @@ export function MedicalFolderImport({
     job && job.totalFiles > 0 ? Math.round((job.processedFiles / job.totalFiles) * 100) : 0;
 
   return (
-    <div className="mt-4 rounded-xl bg-primary-light/40 px-5 py-5 lg:px-6">
+    <div id="import-preview" className="scroll-mt-24 mt-4 rounded-xl bg-primary-light/40 px-5 py-5 lg:px-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[15px] font-semibold text-text">Import Dropbox</h2>
@@ -258,6 +258,7 @@ export function MedicalFolderImport({
                     Dropbox case folder
                   </label>
                   <Select value={selectedPath} onChange={(e) => setSelectedPath(e.target.value)}>
+                    {folders.length > 1 && <option value="">Choose the folder to import</option>}
                     {folders.map((folder) => (
                       <option key={folder.path} value={folder.path}>
                         {folder.name}
@@ -265,6 +266,10 @@ export function MedicalFolderImport({
                     ))}
                   </Select>
                 </div>
+                {folders.length > 1 && <div className="space-y-1 rounded-lg bg-warning-light p-3 text-sm">
+                  <p>Multiple folders match. Check the client and incident date. Import each correct folder separately before reviewing totals.</p>
+                  {folders.map(f => <p key={f.path}>{f.name} · {f.medicalFiles} medical · {f.lopFiles} LOP · {f.expenseFiles ?? 0} expenses</p>)}
+                </div>}
                 {selected && (
                   <div className="rounded-lg bg-white/70 px-4 py-3 text-sm">
                     <p className="font-medium tabular-nums text-text">
