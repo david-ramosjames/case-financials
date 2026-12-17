@@ -59,6 +59,25 @@ export default function MedicalExpensesPage() {
   const [certification, setCertification] = useState<MedicalTrackerAttestation | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const review = url.searchParams.get("review");
+    if (!review) return;
+    if (review === "import") setImportOpen(true);
+    const destination = review === "pdf" ? "certified-pdf" : "import-preview";
+    const go = () => {
+      const el = document.getElementById(destination);
+      if (!el) return false;
+      url.searchParams.delete("review");
+      window.history.replaceState(window.history.state, "", url.pathname+url.search);
+      el.scrollIntoView({block:"start"});
+      return true;
+    };
+    if (go()) return;
+    const observer = new MutationObserver(()=>{ if(go()) observer.disconnect(); });
+    observer.observe(document.body,{subtree:true,childList:true});
+    return ()=>observer.disconnect();
+  }, [caseId]);
   const [caseReady, setCaseReady] = useState(false);
   const trackerRef = useRef<MedicalTrackerHandle>(null);
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { reviewPath } from "@/lib/firm-login";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useHydrated } from "@/hooks/useHydrated";
@@ -15,7 +16,9 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!loading && user) router.replace("/");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") === "domain") setErr("Sign in with a verified @ramosjames.com Google account.");
+    if (!loading && user) router.replace(reviewPath(params.get("next")));
   }, [loading, user, router]);
 
   if (!hydrated) return <PageSkeleton />;

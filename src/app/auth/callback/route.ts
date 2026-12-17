@@ -1,3 +1,4 @@
+import { isFirmGoogleUser, reviewPath } from "@/lib/firm-login";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -30,5 +31,12 @@ export async function GET(request: Request): Promise<Response> {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return NextResponse.redirect(`${origin}/login?error=auth`);
 
-  return NextResponse.redirect(`${origin}/`);
+  const { data: { user } } = await supabase.auth.getUser();
+  if(!isFirmGoogleUser(user)) {
+    await supabase.auth.signOut({scope:"local"});
+    return NextResponse.redirect(new URL("/login?error=domain",origin));
+  }
+  const next=reviewPath(cookieStore.get("financial_review")?.value);
+  cookieStore.delete("financial_review");
+  return NextResponse.redirect(new URL(next,origin));
 }
