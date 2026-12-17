@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { getBrowserSupabase } from "@/lib/supabase/singleton";
 import {
@@ -335,7 +335,7 @@ export function MedicalInvoicesByProvider({
     const setField = (field: "adjustment" | "health" | "patient", value: string) =>
       setAmountDrafts((prev) => ({ ...prev, [e.id]: { ...draft, [field]: value } }));
     return (
-      <fieldset className="mx-4 mb-4 min-w-0 rounded-xl border border-slate-300 bg-surface-alt p-4 lg:mx-8">
+      <fieldset className="mx-2 mb-4 sm:mx-4 min-w-0 rounded-xl border border-slate-300 bg-surface-alt p-4 lg:mx-6">
         <legend className="sr-only">Current balance amounts</legend>
         <div className="text-base font-semibold text-navy">Current balance amounts</div>
         <p className="mt-1 text-sm text-text-secondary">
@@ -357,15 +357,15 @@ export function MedicalInvoicesByProvider({
     const status = progress.byKey.get(provider.key);
     const state = status?.state ?? "needs_review";
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-1 text-sm lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 text-sm lg:px-6">
         <span className="text-text-muted">
           {state === "certified"
             ? "These totals are in the current certified tracker."
             : state === "reviewed" && status?.review
               ? `Totals confirmed by ${status.review.reviewedBy ?? "a reviewer"} · ${formatShortDate(status.review.reviewedAt)}`
               : provider.suggestedCount > 0
-                ? `Resolve the ${provider.suggestedCount} suggested item${provider.suggestedCount === 1 ? "" : "s"} below, then confirm this provider's totals.`
-                : "Check each item below, then confirm this provider's totals."}
+                ? `Resolve ${provider.suggestedCount} pending decision${provider.suggestedCount === 1 ? "" : "s"} before confirming this provider's totals.`
+                : "Check each document, then confirm this provider's totals."}
         </span>
         <span className="flex flex-wrap items-center gap-2">
         {renderMergeControls(provider)}
@@ -693,7 +693,7 @@ export function MedicalInvoicesByProvider({
               : "hover:bg-surface-alt/30")
         }
       >
-        <td className="min-w-0 break-words align-top max-lg:col-span-2 lg:px-8 lg:py-3.5">
+        <td className="min-w-0 break-words align-top max-lg:col-span-2 lg:px-4 lg:py-3.5">
           <div className={`text-sm ${dimmed ? "text-text-muted" : "text-text"}`}>
             {DOCUMENT_TYPE_LABELS[e.documentType] ?? e.documentType}
             <span className="text-text-secondary">
@@ -735,13 +735,65 @@ export function MedicalInvoicesByProvider({
             <StatusDot kind={paymentStatusKind(e.paymentStatus)}>{PAYMENT_STATUS_LABELS[e.paymentStatus]}</StatusDot>
           </div>
         </td>
-        <td className="align-top max-lg:col-span-2 lg:px-8 lg:py-3.5">
+        <td className="align-top max-lg:col-span-2 lg:px-4 lg:py-3.5">
           <div className="flex flex-wrap items-center justify-end gap-1">{renderActions(entry, provider)}</div>
         </td>
       </tr>
     );
   };
 
+
+  const renderDocumentGroup = (provider: ProviderLedger, visible: LedgerEntry[], status: LedgerEntry["status"]) => {
+    const entries = visible.filter((item) => item.status === status);
+    if (!entries.length) return null;
+    const counted = status === "counted";
+    const pending = status === "suggested";
+    const heading = counted ? "Included in balance" : pending ? "Pending decision" : "Excluded documents";
+    const color = counted
+      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+      : pending
+        ? "border-amber-300 bg-amber-50 text-amber-900"
+        : "border-slate-300 bg-slate-100 text-slate-700";
+    return (
+      <div key={status} className={`mx-2 mb-4 overflow-hidden rounded-lg border sm:mx-4 lg:mx-6 ${color}`}>
+        <table className="w-full table-fixed text-left text-sm max-lg:block">
+          <caption className={`border-b px-4 py-2.5 text-left max-lg:block ${color}`}>
+            <span className="sr-only">{provider.providerName} · </span>
+            <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span>
+                <span className="font-semibold">{heading}</span>
+                <span className="ml-2 text-xs">
+                  {entries.length} document{entries.length === 1 ? "" : "s"}{filtersActive ? " shown" : ""}
+                </span>
+              </span>
+              <span className="font-semibold tabular-nums">
+                {counted ? `Provider balance ${formatCurrency(provider.rollup.outstanding)}` : "Not included in balance"}
+              </span>
+            </span>
+          </caption>
+          <colgroup className="max-lg:hidden">
+            <col className="w-[30%]" />
+            <col className="w-[13%]" />
+            <col className="w-[20%]" />
+            <col className="w-[13%]" />
+            <col className="w-[24%]" />
+          </colgroup>
+          <thead className="bg-white max-lg:sr-only">
+            <tr className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+              <th scope="col" className="px-4 py-2">Document</th>
+              <th scope="col" className="px-3 py-2 text-right">Balance</th>
+              <th scope="col" className="px-3 py-2">Status</th>
+              <th scope="col" className="px-3 py-2">Review / Payment</th>
+              <th scope="col" className="px-4 py-2 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border border-t border-border bg-white text-text max-lg:block">
+            {entries.map((entry) => renderDocumentRow(entry, provider))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
   return (
     <div>
       <div className="flex flex-wrap items-end gap-3">
@@ -845,92 +897,79 @@ export function MedicalInvoicesByProvider({
                       {provider.patientName.trim() || "Patient not set"}
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => toggleExpanded(provider.key)}
-                    aria-expanded={open}
-                    className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 px-6 py-4 text-left transition hover:bg-surface-alt/40 lg:px-8"
-                  >
-                    <span className="w-4 text-text-dim" aria-hidden>
-                      {open ? "▾" : "▸"}
-                    </span>
-                    <span className="min-w-0 flex-1 max-sm:basis-2/3">
-                      <span className="block break-words text-[15px] font-medium text-text">{provider.providerName}</span>
-                      <span className="mt-0.5 block text-xs text-text-secondary">
-                        {provider.entries.length} document{provider.entries.length === 1 ? "" : "s"}
-                        {counted !== provider.entries.length ? ` · ${counted} counted` : ""}
-                        {provider.excludedCount > 0 ? ` · ${provider.excludedCount} excluded` : ""}
+                  <div className={open
+                    ? "mx-2 my-3 overflow-hidden rounded-xl border border-l-4 border-slate-300 border-l-navy bg-surface shadow-sm lg:mx-4"
+                    : "border-l-4 border-transparent"}>
+                    <button
+                      type="button"
+                      onClick={() => toggleExpanded(provider.key)}
+                      aria-expanded={open}
+                      className={`flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 text-left transition lg:px-6 ${open ? "border-b border-slate-300 bg-primary-light" : "hover:bg-surface-alt/60"}`}
+                    >
+                      <span className="w-4 text-navy" aria-hidden>
+                        {open ? "▾" : "▸"}
                       </span>
-                      {(() => {
-                        const learnedNames = [
-                          ...new Set(
-                            provider.entries
-                              .map((x) => learnedRenames.get(x.expense.id))
-                              .filter((n): n is string => Boolean(n))
-                          ),
-                        ];
-                        if (!learnedNames.length) return null;
-                        return (
-                          <span
-                            className="mt-1 block text-[12px] text-accent"
-                            title="Grouped automatically because these spellings were merged on another case. Remove the merge under Learned provider merges if it's wrong."
-                          >
-                            Learned merge: includes {learnedNames.map((n) => `“${n}”`).join(", ")}
-                          </span>
-                        );
-                      })()}
-                    </span>
-                    {provider.suggestedCount > 0 && (
-                      <span className="text-[12px] text-warning">{provider.suggestedCount} suggested</span>
+                      <span className="min-w-0 flex-1 max-sm:basis-2/3">
+                        <span className="block break-words text-base font-semibold text-navy">{provider.providerName}</span>
+                        <span className="mt-0.5 block text-xs text-text-secondary">
+                          {provider.entries.length} document{provider.entries.length === 1 ? "" : "s"}
+                          {` · ${counted} included`}
+                          {provider.suggestedCount > 0 ? ` · ${provider.suggestedCount} pending` : ""}
+                          {provider.excludedCount > 0 ? ` · ${provider.excludedCount} excluded` : ""}
+                        </span>
+                        {(() => {
+                          const learnedNames = [
+                            ...new Set(
+                              provider.entries
+                                .map((x) => learnedRenames.get(x.expense.id))
+                                .filter((n): n is string => Boolean(n))
+                            ),
+                          ];
+                          if (!learnedNames.length) return null;
+                          return (
+                            <span
+                              className="mt-1 block text-[12px] text-accent"
+                              title="Grouped automatically because these spellings were merged on another case. Remove the merge under Learned provider merges if it's wrong."
+                            >
+                              Learned merge: includes {learnedNames.map((n) => `“${n}”`).join(", ")}
+                            </span>
+                          );
+                        })()}
+                      </span>
+                      <Badge variant={STATE_BADGE[stateOf(provider.key)]}>
+                        {PROVIDER_STATE_LABELS[stateOf(provider.key)]}
+                      </Badge>
+                      <span className="text-right">
+                        <span className="block text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                          Provider balance
+                        </span>
+                        <span className="block text-lg font-bold tabular-nums text-navy">
+                          {formatCurrency(provider.rollup.outstanding)}
+                        </span>
+                      </span>
+                      <span className="hidden text-right text-xs tabular-nums text-text-secondary sm:block">
+                        Charges {formatCurrency(provider.rollup.charge)}
+                        <br />
+                        Adj {formatCurrency(provider.rollup.adjusted)} · Health {formatCurrency(provider.rollup.healthInsurancePaid)}
+                        <br />
+                        Patient paid {formatCurrency(provider.rollup.patientPaid)}
+                      </span>
+                    </button>
+                    {open && (
+                      <div className="py-4">
+                        {filtersActive && visible.length < provider.entries.length && (
+                          <p className="mx-4 mb-3 text-sm text-text-secondary lg:mx-6">
+                            Showing {visible.length} of {provider.entries.length} documents. Filters do not change the provider balance.
+                          </p>
+                        )}
+                        {(["counted", "suggested", "excluded"] as const).map((status) =>
+                          renderDocumentGroup(provider, visible, status)
+                        )}
+                        {!editing && renderAmountFields(provider)}
+                        {renderProviderBar(provider)}
+                      </div>
                     )}
-                    <Badge variant={STATE_BADGE[stateOf(provider.key)]}>
-                      {PROVIDER_STATE_LABELS[stateOf(provider.key)]}
-                    </Badge>
-                    <span className="text-right">
-                      <span className="block text-[11px] font-medium uppercase tracking-[0.1em] text-text-dim">
-                        Current balance
-                      </span>
-                      <span className="block text-base font-semibold tabular-nums text-text">
-                        {formatCurrency(provider.rollup.outstanding)}
-                      </span>
-                    </span>
-                    <span className="hidden text-right text-[12px] tabular-nums text-text-muted sm:block">
-                      Charges {formatCurrency(provider.rollup.charge)}
-                      <br />
-                      Adj {formatCurrency(provider.rollup.adjusted)} · Health {formatCurrency(provider.rollup.healthInsurancePaid)}
-                      <br />
-                      Patient paid {formatCurrency(provider.rollup.patientPaid)}
-                    </span>
-                  </button>
-                  {open && (
-                    <div className="pb-2">
-                      {renderProviderBar(provider)}
-                      {!editing && renderAmountFields(provider)}
-                      <table className="w-full table-fixed text-left text-sm max-lg:block">
-                        <colgroup className="max-lg:hidden">
-                          <col className="w-[30%]" />
-                          <col className="w-[13%]" />
-                          <col className="w-[20%]" />
-                          <col className="w-[13%]" />
-                          <col className="w-[24%]" />
-                        </colgroup>
-                        <thead className="max-lg:sr-only">
-                          <tr className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                            <th className="px-6 py-2 lg:px-8">Document</th>
-                            <th className="px-3 py-2 text-right">Balance</th>
-                            <th className="px-3 py-2">Status</th>
-                            <th className="px-3 py-2">Review / Payment</th>
-                            <th className="px-4 py-2 lg:px-8"> </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border max-lg:block">
-                          {visible.map((entry) => (
-                            <Fragment key={entry.expense.id}>{renderDocumentRow(entry, provider)}</Fragment>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  </div>
                 </li>
               );
             })}
